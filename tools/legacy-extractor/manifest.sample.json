@@ -1,0 +1,20 @@
+{
+  "batchNo": "NAVCUSTOM-001",
+  "sourceSystem": "NAV2016-SQL",
+  "sourceCompany": "CRONUS España S.A.",
+  "tables": [
+    {
+      "sourceTableId": 50000,
+      "sourceSqlName": "CRONUS España S_A_$Expedientes",
+      "sourcePrimaryKey": ["No_"],
+      "targetTableId": 50100,
+      "targetTableName": "Customer Case",
+      "fieldMap": {
+        "No_": "legacyNo",
+        "Customer No_": "customerNo",
+        "Posting Date": "postingDate",
+        "Amount": "amount"
+      }
+    }
+  ]
+}
