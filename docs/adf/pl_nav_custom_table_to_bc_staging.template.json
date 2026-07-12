@@ -6,7 +6,15 @@
       "migrationRunId": { "type": "String" },
       "batchNo": { "type": "String" },
       "sourceCompany": { "type": "String" },
-      "tableConfig": { "type": "Object" }
+      "tableConfig": { "type": "Object" },
+      "bcTenantId": { "type": "String" },
+      "bcEnvironmentName": { "type": "String" },
+      "bcCompanyId": { "type": "String" },
+      "bcApiPublisher": { "type": "String" },
+      "bcApiGroup": { "type": "String" },
+      "bcApiVersion": { "type": "String" },
+      "bcStagingEntitySet": { "type": "String" },
+      "bcBearerToken": { "type": "SecureString" }
     },
     "activities": [
       {
@@ -18,7 +26,8 @@
             "sqlReaderQuery": "@pipeline().parameters.tableConfig.sourceQuery"
           },
           "sink": {
-            "type": "AzureSqlSink"
+            "type": "AzureSqlSink",
+            "writeBehavior": "insert"
           }
         }
       },
@@ -30,7 +39,15 @@
             "activity": "Copy_Bronze_From_NAV",
             "dependencyConditions": ["Succeeded"]
           }
-        ]
+        ],
+        "typeProperties": {
+          "parameters": {
+            "migrationRunId": "@pipeline().parameters.migrationRunId",
+            "batchNo": "@pipeline().parameters.batchNo",
+            "sourceCompany": "@pipeline().parameters.sourceCompany",
+            "tableConfig": "@string(pipeline().parameters.tableConfig)"
+          }
+        }
       },
       {
         "name": "DataFlow_Build_Gold_Payload",
@@ -40,11 +57,18 @@
             "activity": "DataFlow_Normalize_To_Silver",
             "dependencyConditions": ["Succeeded"]
           }
-        ]
+        ],
+        "typeProperties": {
+          "parameters": {
+            "migrationRunId": "@pipeline().parameters.migrationRunId",
+            "batchNo": "@pipeline().parameters.batchNo",
+            "tableConfig": "@string(pipeline().parameters.tableConfig)"
+          }
+        }
       },
       {
-        "name": "Post_To_BC_Staging",
-        "type": "WebActivity",
+        "name": "Lookup_Gold_Valid_Rows",
+        "type": "Lookup",
         "dependsOn": [
           {
             "activity": "DataFlow_Build_Gold_Payload",
@@ -52,9 +76,37 @@
           }
         ],
         "typeProperties": {
-          "method": "POST",
-          "url": "@concat('https://api.businesscentral.dynamics.com/v2.0/', linkedService().tenantId, '/', linkedService().environmentName, '/api/<publisher>/<group>/<version>/companies(', linkedService().companyId, ')/<stagingEntitySet>')",
-          "body": "@activity('DataFlow_Build_Gold_Payload').output"
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEach_Post_Valid_Row",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Lookup_Gold_Valid_Rows",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "items": "@activity('Lookup_Gold_Valid_Rows').output.value",
+          "isSequential": false,
+          "batchCount": 10,
+          "activities": [
+            {
+              "name": "Post_To_BC_Staging",
+              "type": "WebActivity",
+              "typeProperties": {
+                "method": "POST",
+                "url": "@concat('https://api.businesscentral.dynamics.com/v2.0/', pipeline().parameters.bcTenantId, '/', pipeline().parameters.bcEnvironmentName, '/api/', pipeline().parameters.bcApiPublisher, '/', pipeline().parameters.bcApiGroup, '/', pipeline().parameters.bcApiVersion, '/companies(', pipeline().parameters.bcCompanyId, ')/', pipeline().parameters.bcStagingEntitySet)",
+                "headers": {
+                  "Authorization": "@concat('Bearer ', pipeline().parameters.bcBearerToken)",
+                  "Content-Type": "application/json"
+                },
+                "body": "@item().PayloadJson"
+              }
+            }
+          ]
         }
       },
       {
@@ -62,7 +114,7 @@
         "type": "SqlServerStoredProcedure",
         "dependsOn": [
           {
-            "activity": "Post_To_BC_Staging",
+            "activity": "ForEach_Post_Valid_Row",
             "dependencyConditions": ["Succeeded", "Failed"]
           }
         ]

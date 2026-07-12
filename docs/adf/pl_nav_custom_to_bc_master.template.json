@@ -3,12 +3,44 @@
   "properties": {
     "description": "Template pipeline to orchestrate NAV custom table extraction through Azure Data Factory into BC SaaS staging.",
     "parameters": {
-      "batchNo": { "type": "String" },
-      "manifestPath": { "type": "String" },
-      "sourceCompany": { "type": "String" }
+      "batchNo": {
+        "type": "String"
+      },
+      "manifestPath": {
+        "type": "String"
+      },
+      "sourceCompany": {
+        "type": "String"
+      },
+      "bcTenantId": {
+        "type": "String"
+      },
+      "bcEnvironmentName": {
+        "type": "String"
+      },
+      "bcCompanyId": {
+        "type": "String"
+      },
+      "bcApiPublisher": {
+        "type": "String"
+      },
+      "bcApiGroup": {
+        "type": "String"
+      },
+      "bcApiVersion": {
+        "type": "String"
+      },
+      "bcStagingEntitySet": {
+        "type": "String"
+      },
+      "bcBearerToken": {
+        "type": "SecureString"
+      }
     },
     "variables": {
-      "migrationRunId": { "type": "String" }
+      "migrationRunId": {
+        "type": "String"
+      }
     },
     "activities": [
       {
@@ -25,7 +57,9 @@
         "dependsOn": [
           {
             "activity": "Set_MigrationRunId",
-            "dependencyConditions": ["Succeeded"]
+            "dependencyConditions": [
+              "Succeeded"
+            ]
           }
         ],
         "typeProperties": {
@@ -38,7 +72,9 @@
         "dependsOn": [
           {
             "activity": "Lookup_Manifest",
-            "dependencyConditions": ["Succeeded"]
+            "dependencyConditions": [
+              "Succeeded"
+            ]
           }
         ],
         "typeProperties": {
@@ -58,7 +94,15 @@
                   "migrationRunId": "@variables('migrationRunId')",
                   "batchNo": "@pipeline().parameters.batchNo",
                   "sourceCompany": "@pipeline().parameters.sourceCompany",
-                  "tableConfig": "@item()"
+                  "tableConfig": "@item()",
+                  "bcTenantId": "@pipeline().parameters.bcTenantId",
+                  "bcEnvironmentName": "@pipeline().parameters.bcEnvironmentName",
+                  "bcCompanyId": "@pipeline().parameters.bcCompanyId",
+                  "bcApiPublisher": "@pipeline().parameters.bcApiPublisher",
+                  "bcApiGroup": "@pipeline().parameters.bcApiGroup",
+                  "bcApiVersion": "@pipeline().parameters.bcApiVersion",
+                  "bcStagingEntitySet": "@pipeline().parameters.bcStagingEntitySet",
+                  "bcBearerToken": "@pipeline().parameters.bcBearerToken"
                 }
               }
             }

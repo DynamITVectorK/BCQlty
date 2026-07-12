@@ -111,6 +111,8 @@ Campos mínimos recomendados:
 
 ## Diseño de pipelines
 
+> Nota de revisión: los JSON en `docs/adf` son plantillas de arranque, no ARM completo listo para desplegar. Hay que enlazarlos a datasets, linked services, data flows y Key Vault concretos del tenant antes de importarlos en ADF.
+
 ### Pipeline maestro: `pl_nav_custom_to_bc_master`
 
 Responsabilidades:
@@ -143,8 +145,9 @@ Actividades:
 2. `DataFlow_Normalize_To_Silver`: normaliza tipos y nombres funcionales.
 3. `DataFlow_Build_Gold_Payload`: genera `PayloadJson` y `PayloadHash`.
 4. `Validate_Gold`: separa válidos y errores.
-5. `Post_To_BC_Staging`: envía válidos a BC SaaS por API.
-6. `Write_Run_Audit`: registra conteos y errores.
+5. `Lookup_Gold_Valid_Rows`: lee solo los registros `Gold` válidos que se van a publicar.
+6. `ForEach_Post_Valid_Row` / `Post_To_BC_Staging`: envía cada payload válido a BC SaaS por API con control de paralelismo.
+7. `Write_Run_Audit`: registra conteos y errores.
 
 ## Manifiesto de tablas
 
@@ -185,6 +188,8 @@ Opciones:
 3. **Fichero en Blob + importación BC**: alternativa para cargas masivas donde se prefiera operación manual/controlada.
 
 Para empezar, la recomendación es **ADF -> API page staging BC**. Si aparecen límites de tamaño o throttling, introducir una Azure Function entre ADF y BC sin cambiar la lógica de extracción.
+
+En la revisión de la plantilla se evita publicar directamente `output` de un data flow completo: ADF debe materializar `Gold`, leer filas válidas y publicar cada payload con `ForEach` o con un sink REST equivalente. También se evita construir la URL con referencias a `linkedService()` dentro del body del Web activity; los datos del endpoint de BC se pasan como parámetros del pipeline o se resuelven desde Key Vault/linked services antes de llamar a BC.
 
 ## Idempotencia y reintentos
 
