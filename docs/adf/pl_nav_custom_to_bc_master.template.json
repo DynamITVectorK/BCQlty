@@ -1,0 +1,70 @@
+{
+  "name": "pl_nav_custom_to_bc_master",
+  "properties": {
+    "description": "Template pipeline to orchestrate NAV custom table extraction through Azure Data Factory into BC SaaS staging.",
+    "parameters": {
+      "batchNo": { "type": "String" },
+      "manifestPath": { "type": "String" },
+      "sourceCompany": { "type": "String" }
+    },
+    "variables": {
+      "migrationRunId": { "type": "String" }
+    },
+    "activities": [
+      {
+        "name": "Set_MigrationRunId",
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "migrationRunId",
+          "value": "@{guid()}"
+        }
+      },
+      {
+        "name": "Lookup_Manifest",
+        "type": "Lookup",
+        "dependsOn": [
+          {
+            "activity": "Set_MigrationRunId",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEach_Custom_Table",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Lookup_Manifest",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "items": "@activity('Lookup_Manifest').output.value",
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "Run_Table_Pipeline",
+              "type": "ExecutePipeline",
+              "typeProperties": {
+                "pipeline": {
+                  "referenceName": "pl_nav_custom_table_to_bc_staging",
+                  "type": "PipelineReference"
+                },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "migrationRunId": "@variables('migrationRunId')",
+                  "batchNo": "@pipeline().parameters.batchNo",
+                  "sourceCompany": "@pipeline().parameters.sourceCompany",
+                  "tableConfig": "@item()"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
